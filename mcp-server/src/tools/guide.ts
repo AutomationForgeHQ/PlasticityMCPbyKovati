@@ -29,14 +29,16 @@ Order of work — finish a stage for the whole model before the next one
 
 Rules
 - Take sizes from the drawing or the description. Where there is none, estimate and say that it is an estimate.
-- Before building anything of more than a few parts, tell the user the plan: the parts, their sizes and where the sizes come from, what will be left out.
-- Choose the way to build a form by its kind: straight walls - extrude a profile; round - revolve; sections that change along the length - loft; one section along a path - sweep; free forms - curves and patches. Boxes and cylinders are only for boxy and round parts.
+- For multi-part builds, share parts, sizes, sources and omissions first.
+- Use profiles for straight forms, revolves for round forms, lofts or sweeps for changing forms, and patches for free forms.
 - No sharp edges on a finished model: fillet for cast and moulded shapes, chamfer for machined rims and holes. About 1-3 % of the part size; 0.3-0.5 mm on small rims.
 - Face, edge and region ids change after every change of a body: read get_body_topology / list_regions again before each call that takes them.
 - After every boolean, fillet or chamfer read the returned bounds and face count, then call check_bodies. An operation that succeeded can still give a wrong shape.
 - Look at the result after each stage: set_view, then screenshot, from at least two sides. Compare with the drawing and correct before going on.
 - Name the bodies (rename_body) and keep the parts of one assembly in a group.
+- Repeat parts with arrays or instances; realize instances before export.
 - Undo only your own steps.
+- save_document writes a copy. See "pitfalls" before reopening it.
 
 Before saying it is done
 - Every stage is finished for the whole model, or you say which one is not.
@@ -50,6 +52,8 @@ More: modelling_guide topic "drawing", "blocking", "edges", "merge", "detail", "
 const TOPICS = {
   pitfalls: `Pitfalls (field-tested)
 - extrude_profile does not consume the source curve: the Wire stays in the scene. Delete every helper curve at the end.
+- save_document saves a copy without switching the active file. For a scratch document you built in this task: save it, verify the file, then reopen it and verify body count and unsavedChanges. Never discard pre-existing unsaved work. Re-read body IDs after reopening.
+- Use array_rectangular, array_radial or array_curve for repeated parts; copy_bodies can copy a whole set, and mirror_bodies makes the other side. Instances are linked and must be realized before export_mesh.
 - A default create_polygon (normal +Z) extrudes toward -Z. For an upward extrude pass normal [0, 0, -1]. Always check the returned bounds.
 - A boolean union with a tool that does not touch the target does nothing ("Operation has no effect") and is not an error. After several unions check that the bounds grew; a missing part shows as bounds that never grew.
 - Chamfering all edges of a box in one call can fail (error 1033) on good geometry: chamfer in groups - long parallel edges first, then the rim loops - or edge by edge.

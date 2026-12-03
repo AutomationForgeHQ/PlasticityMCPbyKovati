@@ -357,6 +357,33 @@ Every command of Plasticity's modelling menu, by what it is for:
 | Continue a Sheet past its edge | `extend` |
 | Wrap a flat detail onto a curved face | `unwrap_faces`, then `deform` |
 
+## Build a repeated part once, then repeat it
+
+Build each unique part once, with its bevels, as a template. Place the rest with the repeat tools:
+
+| Need | Tool | One call does |
+|---|---|---|
+| A row or grid (treads, strips, ribs, bolts, grating bars) | `array_rectangular` | `count1` × `count2` items, original included |
+| Around an axis (airlock ring, radial teeth, clamps) | `array_radial` | `count` items over `angle` |
+| Along a path (handrail posts on a bend, lights along a curve) | `array_curve` | `count` items, aligned to the curve |
+| Copies at arbitrary offsets | `copy_bodies` with ALL template ids at once | one copy set per `delta` |
+| The other hand / other half | `mirror_bodies` | a mirrored set |
+| Many identical parts, kept light | `create_instances`, or any array with `instances: true` | linked copies: edit the source and all follow |
+
+**Instances:**
+- They are not bodies. `list_bodies`, the transform tools, the modelling tools, `export_mesh` and `set_visibility`
+  do not see them.
+- They cannot be moved after they are made, so place them by `delta` or by the array.
+- Use them while modelling, to keep the document small and the edits single. For an export that must contain the
+  copies, run `realize_instances` first.
+
+**For game assets, prefer not to bake repeats at all.** Export the repeating module once (one tread strip, one
+landing strip, one rib) and let Unreal place it: assemblies and instanced static meshes. The mesh stays small, and
+the kit stays modular.
+
+**Cost:** every call is a round trip. Copying 17 treads one by one, then renaming each, costs about 34 calls. One
+`array_rectangular` costs 1. Check first whether copies keep the template's name before renaming them one by one.
+
 ## Working facts
 
 - Start: `native_status`; when not connected, `native_connect` (Plasticity must have been
@@ -378,3 +405,15 @@ Every command of Plasticity's modelling menu, by what it is for:
   again after fillets.
 - `set_view` reports "camera did not reach the asked direction" while the user moves the
   viewport: retry later, and do not trust a screenshot taken right after such an error.
+- `save_document` writes a COPY. The window keeps its own file: an Untitled document stays "Untitled", still marked
+  unsaved, and `export_mesh` marks it unsaved again. So after a build, `new_document` / `open_document` refuse it as
+  unsaved work. To finish a build on its file:
+  1. `save_document` to the path.
+  2. Check that the file on disk has the reported bytes.
+  3. `new_document` with `discardChanges: true`. This loses nothing, because the same content was just written.
+  4. `open_document` the path.
+  5. Check that the body count matches and `unsavedChanges` is false.
+
+  Body ids change on reopen, so do this at the end. Only use this sequence on a document you built in the current task. Never discard an existing user document or unsaved work.
+- Plasticity reopens the last document on launch unless an empty startup scene is saved. Before replacing whatever opens, check `get_environment` and `list_bodies`, and save a copy if it
+  holds bodies.

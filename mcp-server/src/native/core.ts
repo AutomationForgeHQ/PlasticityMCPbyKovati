@@ -148,12 +148,19 @@ export class NativeCore {
    * while a previous one is still running. Back-to-back operations would leave a stale backup
    * (restored into the next session's Untitled document), so let each write finish first.
    */
+  protected backupStuck = false;
+
   protected async waitForBackup(): Promise<void> {
+    // Plasticity backup.isBusy can stay true for good (a backup write that never finished),
+    // and then every mutation waited the whole 5 s. Once a wait has timed out, later waits return at once while the
+    // flag is still set, and resume normal waiting as soon as it clears.
     for (let i = 0; i < 100; i++) {
       const busy = await this.call<boolean>(`function () { return Boolean(this.backup?.isBusy); }`);
-      if (!busy) return;
+      if (!busy) { this.backupStuck = false; return; }
+      if (this.backupStuck) return;
       await delay(50);
     }
+    this.backupStuck = true;
   }
 
   disconnect(): void {
@@ -165,6 +172,7 @@ export class NativeCore {
     this.target = null;
     this.editorId = "";
     this.bindings.clear();
+    this.backupStuck = false;
   }
 
   protected async discover(client: CdpClient): Promise<void> {
@@ -195,6 +203,7 @@ export class NativeCore {
 
     // Function source is hidden (V8 bytecode), so classes can only be identified by binding name.
     this.bindings.clear();
+    this.backupStuck = false;
     for (const p of (await props(scopeIds[1])).result) {
       if (p.value?.objectId) this.bindings.set(p.name, p.value.objectId);
     }
